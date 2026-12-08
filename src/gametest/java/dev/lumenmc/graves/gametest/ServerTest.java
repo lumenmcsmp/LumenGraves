@@ -86,7 +86,8 @@ public class ServerTest implements ModInitializer {
         ServerPlayer p = FakePlayer.get(level);
         p.setGameMode(GameType.SURVIVAL);
         Config c = Config.INSTANCE;
-        c.enabled = true; c.hours = 6; c.maxGraves = 5; c.notify = true; c.searchRadius = 3; c.searchUp = 32; c.dropsNeverDespawn = true;
+        check(c.hours == 12.0, "a fresh server runs with 12 hours");
+        c.enabled = true; c.maxGraves = 5; c.notify = true; c.searchRadius = 3; c.searchUp = 32; c.dropsNeverDespawn = true;
         GraveData data = Graves.data(server);
         level.getGameRules().set(GameRules.KEEP_INVENTORY, false, server);
         BlockPos base = new BlockPos(0, -60, 0);
@@ -106,7 +107,7 @@ public class ServerTest implements ModInitializer {
         check(level.getBlockState(g.pos).is(Blocks.PLAYER_HEAD) && g.placed, "grave block is a player head at " + g.pos + " state=" + level.getBlockState(g.pos) + " placed=" + g.placed + " loaded=" + level.isLoaded(g.pos));
         check(itemsNear(level, base).isEmpty(), "no items dropped on the ground");
         check(count(p) == 0, "inventory is empty after death");
-        check(g.expires - g.created == 6 * 3_600_000L, "expires in 6 hours");
+        check(g.expires - g.created == 12 * 3_600_000L, "expires in 12 hours");
 
         // 2) right click recovers everything
         ServerPlayer q = FakePlayer.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Other"));

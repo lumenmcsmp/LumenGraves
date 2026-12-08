@@ -47,11 +47,11 @@ class GravesTest {
         Config c = new Config();
         c.hours = -2; c.maxGraves = -1; c.searchRadius = 99; c.searchUp = -5;
         c.sanitize();
-        assertEquals(6.0, c.hours);
+        assertEquals(12.0, c.hours);
         assertEquals(0, c.maxGraves);
         assertEquals(16, c.searchRadius);
         assertEquals(0, c.searchUp);
-        assertEquals(6 * 3_600_000L, new Config().durationMillis());
+        assertEquals(12 * 3_600_000L, new Config().durationMillis());
     }
 
     @Test
@@ -90,16 +90,32 @@ class GravesTest {
         c.sanitize();
         assertTrue(System.currentTimeMillis() + c.durationMillis() > System.currentTimeMillis());
         c.hours = Double.NaN;
-        assertEquals(6.0, c.sanitize().hours);
+        assertEquals(12.0, c.sanitize().hours);
+    }
+
+    @Test
+    void untouchedOldDefaultMovesToTwelveHoursOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path f = dir.resolve("lumengraves.json");
+        java.nio.file.Files.writeString(f, "{\"hours\": 6.0, \"maxGraves\": 2}");
+        Config c = Config.load(f);
+        assertEquals(12.0, c.hours);
+        assertEquals(2, c.maxGraves, "other values are kept");
+        assertTrue(java.nio.file.Files.readString(f).contains("\"hours\": 12.0"), "the applied file says 12");
+
+        java.nio.file.Files.writeString(f, "{\"hours\": 3.0}");
+        assertEquals(3.0, Config.load(f).hours, "an edited value is kept");
+
+        java.nio.file.Files.writeString(f, "{\"configVersion\": 1, \"hours\": 6.0}");
+        assertEquals(6.0, Config.load(f).hours, "6 set after the upgrade is kept");
     }
 
     @Test
     void brokenConfigFileIsKeptAndDefaultsAreUsed(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         java.nio.file.Path f = dir.resolve("lumengraves.json");
-        String broken = "{ \"hours\": 12, oops";
+        String broken = "{ \"hours\": 3, oops";
         java.nio.file.Files.writeString(f, broken);
         Config c = Config.load(f);
-        assertEquals(6.0, c.hours);
+        assertEquals(12.0, c.hours);
         assertEquals(broken, java.nio.file.Files.readString(f), "the user's file must not be overwritten");
         java.nio.file.Files.writeString(f, "{\"hours\": 12}");
         assertEquals(12.0, Config.load(f).hours);

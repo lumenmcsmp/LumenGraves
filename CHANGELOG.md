@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+- Graves now last 12 hours by default (was 6).
+- A config written by 0.2.3 or older with `hours` exactly `6.0` is raised to `12.0` once; other values are kept. The file gets `configVersion`. Existing graves keep their expiry.
+
 ## 0.2.3
 - Saved graves are read leniently: an item that cannot be decoded (its mod was removed, a component changed) no longer makes the whole saved data fail and wipe every grave. It is skipped with a WARN in the log (id and count when readable), the rest of the grave and all other graves load, and the raw data is written back untouched on every save (it decodes again if the mod returns). It is discarded, with a log line, only when its grave is opened, broken or expires.
 - If creating a grave fails after it was registered, the grave is removed again, so the items are dropped once and are not also stored.

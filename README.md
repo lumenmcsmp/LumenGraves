@@ -10,7 +10,7 @@ When you die, your items wait in a grave (a player head with your skin) for a fe
 - **Server-side only.** Vanilla clients work, nothing to install. No custom blocks or items.
 - **No protection.** Anyone can open a grave (right click) or break it. There are no claims and no compass.
 - Right click: everything goes to your inventory, what does not fit drops at your feet. Sneak + right click builds next to it as usual.
-- Breaking a grave drops its items in place. After `hours` (default 6) the grave expires and drops them too. Dropped items never despawn (`dropsNeverDespawn`).
+- Breaking a grave drops its items in place. After `hours` (default 12) the grave expires and drops them too. Dropped items never despawn (`dropsNeverDespawn`).
 - When you respawn you get a message with the dimension and coordinates (click the coordinates to copy them). `/graves` lists yours.
 - Void and lava deaths: the grave goes to the nearest free block above (never in lava), inside the world.
 - `keepInventory` on, or nothing to carry: no grave.
@@ -24,13 +24,15 @@ When you die, your items wait in a grave (a player head with your skin) for a fe
 | Option | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Master switch (off = vanilla drops) |
-| `hours` | `6.0` | Hours a grave keeps the items |
+| `hours` | `12.0` | Hours a grave keeps the items |
 | `maxGraves` | `5` | Graves per player, 0 = unlimited. Past it the oldest grave drops its items |
 | `notify` | `true` | Tell the owner where the grave is / that it expired |
 | `searchRadius` | `3` | Blocks around the death spot to look for a free block |
 | `searchUp` | `32` | Blocks above to look (void, lava, water) |
 | `dropsNeverDespawn` | `true` | Items dropped by a grave never despawn |
 | `reequipBackpack` | `true` | Recovering a grave wears the backpack again if the slot is free (LumenBackpacks only) |
+
+Upgrading from 0.2.3 or older: those versions wrote their default into the file, so a `hours` of exactly `6.0` is raised to `12.0` once (the file gets a `configVersion` field). Any other value is kept. To keep 6 hours, set it again after the upgrade. Graves that already exist keep the expiry they were created with.
 
 ## Migrating from UniversalGraves
 Existing UniversalGraves graves are **not** migrated. Before switching, have players open their graves, then remove the UniversalGraves jar and install LumenGraves. Do not run both: each would try to take the death drops.
