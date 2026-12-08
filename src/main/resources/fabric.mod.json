@@ -25,6 +25,9 @@
     "java": ">=25",
     "fabric-api": "*"
   },
+  "recommends": {
+    "lumenbackpacks": "*"
+  },
   "mixins": [
     "lumengraves.mixins.json"
   ],

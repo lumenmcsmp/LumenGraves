@@ -230,5 +230,149 @@ public class ServerTest implements ModInitializer {
         check(gd.placed && level.getBlockState(gd.pos).is(Blocks.PLAYER_HEAD), "block is created once the chunk is loaded");
         Graves.release(level, data, gd, false);
         clearItems(level);
+
+        backpackTests(server, level, p, data, base);
+    }
+
+    // ---- LumenBackpacks integration (both mods installed) ----
+
+    private static ItemStack bag() {
+        ItemStack b = new ItemStack(dev.lumenmc.backpacks.ModItems.BACKPACK);
+        java.util.ArrayList<ItemStack> in = new java.util.ArrayList<>();
+        ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+        shulker.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(new ItemStack(Items.EMERALD, 7))));
+        in.add(shulker);
+        in.add(new ItemStack(Items.GOLD_INGOT, 33));
+        dev.lumenmc.backpacks.BackpackData.write(b, in);
+        return b;
+    }
+
+    /** Total of one item inside a backpack, looking into its shulkers. */
+    private static int inside(ItemStack bag, net.minecraft.world.item.Item what) {
+        int n = 0;
+        for (ItemStack s : dev.lumenmc.backpacks.BackpackData.read(bag)) {
+            if (s.is(what)) n += s.getCount();
+            var c = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
+            if (c != null) for (ItemStack t : c.nonEmptyItemCopyStream().toList()) if (t.is(what)) n += t.getCount();
+        }
+        return n;
+    }
+
+    private static int bagsOnGround(ServerLevel level, BlockPos pos, net.minecraft.world.item.Item what) {
+        int n = 0;
+        for (ItemEntity e : itemsNear(level, pos)) if (e.getItem().is(dev.lumenmc.backpacks.ModItems.BACKPACK)) n += inside(e.getItem(), what);
+        return n;
+    }
+
+    private void backpackTests(MinecraftServer server, ServerLevel level, ServerPlayer p, GraveData data, BlockPos base) {
+        Config c = Config.INSTANCE;
+        check(dev.lumenmc.graves.compat.Backpacks.loaded(), "lumenbackpacks is loaded for the integration tests");
+        clearItems(level);
+        for (Grave x : new java.util.ArrayList<>(data.graves)) Graves.release(level, data, x, false);
+        clearItems(level);
+
+        // 14) death with a worn backpack: it goes in the grave, not on the ground, once
+        fill(p);
+        dev.lumenmc.backpacks.WornBackpack.set(p, bag());
+        p.setPos(0.5, -60, 0.5);
+        p.setHealth(20);
+        p.die(level.damageSources().generic());
+        check(data.graves.size() == 1, "death with a worn backpack creates one grave");
+        Grave g = data.graves.get(0);
+        check(!g.worn.isEmpty() && inside(g.worn, Items.EMERALD) == 7 && inside(g.worn, Items.GOLD_INGOT) == 33, "grave holds the backpack with its shulker contents");
+        check(g.items.size() == 4 && g.stacks() == 5, "the other 4 stacks are still there, backpack counted apart");
+        check(dev.lumenmc.backpacks.WornBackpack.get(p).isEmpty(), "nothing is worn after death");
+        check(bagsOnGround(level, base, Items.GOLD_INGOT) == 0 && itemsNear(level, base).isEmpty(), "LumenBackpacks did not also drop the backpack (no duplication)");
+
+        // 15) persistence of the worn backpack
+        var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var tag = GraveData.CODEC.encodeStart(ops, data).getOrThrow();
+        GraveData back = GraveData.CODEC.parse(ops, tag).getOrThrow();
+        Grave gb = back.at(level.dimension(), g.pos);
+        check(gb != null && inside(gb.worn, Items.EMERALD) == 7 && inside(gb.worn, Items.GOLD_INGOT) == 33, "the backpack survives save/load with its contents");
+
+        // 16) recover: free worn slot + reequipBackpack -> worn again, intact
+        ServerPlayer q = FakePlayer.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Other"));
+        q.setGameMode(GameType.SURVIVAL);
+        q.getInventory().clearContent();
+        dev.lumenmc.backpacks.WornBackpack.take(q);
+        q.setPos(2.5, -60, 2.5);
+        BlockPos gp = g.pos;
+        var hit = new BlockHitResult(Vec3.atCenterOf(gp), Direction.UP, gp, false);
+        UseBlockCallback.EVENT.invoker().interact(q, level, InteractionHand.MAIN_HAND, hit);
+        ItemStack worn = dev.lumenmc.backpacks.WornBackpack.get(q);
+        check(inside(worn, Items.EMERALD) == 7 && inside(worn, Items.GOLD_INGOT) == 33, "recovering re-equips the backpack with its contents");
+        check(count(q) == 4 && !q.getInventory().contains(s -> s.is(dev.lumenmc.backpacks.ModItems.BACKPACK)), "backpack not duplicated into the inventory");
+        check(data.graves.isEmpty() && bagsOnGround(level, base, Items.GOLD_INGOT) == 0, "grave is gone, nothing on the ground");
+
+        // 17) recover with reequipBackpack=false -> inventory
+        dev.lumenmc.backpacks.WornBackpack.take(q);
+        q.getInventory().clearContent();
+        Grave g2 = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.COAL)), bag(), null, 0f);
+        c.reequipBackpack = false;
+        Graves.claim(q, level, data, g2);
+        c.reequipBackpack = true;
+        check(dev.lumenmc.backpacks.WornBackpack.get(q).isEmpty() && q.getInventory().contains(s -> s.is(dev.lumenmc.backpacks.ModItems.BACKPACK) && inside(s, Items.EMERALD) == 7),
+                "reequipBackpack=false: the backpack goes to the inventory intact");
+
+        // 18) recover while already wearing one -> inventory, the worn one is untouched
+        q.getInventory().clearContent();
+        ItemStack mine = bag();
+        dev.lumenmc.backpacks.WornBackpack.set(q, mine);
+        Grave g3 = Graves.create(level, base, p.getUUID(), "P", List.of(), bag(), null, 0f);
+        Graves.claim(q, level, data, g3);
+        check(dev.lumenmc.backpacks.WornBackpack.get(q) == mine && q.getInventory().contains(s -> s.is(dev.lumenmc.backpacks.ModItems.BACKPACK)), "slot busy: backpack goes to the inventory");
+
+        // 19) full inventory and busy slot -> falls at the feet
+        clearItems(level);
+        for (int i = 0; i < q.getInventory().getContainerSize(); i++) q.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
+        Grave g4 = Graves.create(level, base, p.getUUID(), "P", List.of(), bag(), null, 0f);
+        Graves.claim(q, level, data, g4);
+        check(bagsOnGround(level, q.blockPosition(), Items.GOLD_INGOT) == 33, "full inventory: the backpack drops at the feet with its contents");
+        q.getInventory().clearContent();
+        dev.lumenmc.backpacks.WornBackpack.take(q);
+        clearItems(level);
+
+        // 20) expiry and breaking drop the backpack as an item
+        Grave g5 = Graves.create(level, base, p.getUUID(), "P", List.of(), bag(), null, 0f);
+        g5.expires = 0;
+        Graves.tick(server);
+        check(data.graves.isEmpty() && bagsOnGround(level, base, Items.GOLD_INGOT) == 33 && bagsOnGround(level, base, Items.EMERALD) == 7, "expiry drops the backpack once, intact");
+        clearItems(level);
+        Grave g6 = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.COAL)), bag(), null, 0f);
+        boolean allowed = PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, q, g6.pos, level.getBlockState(g6.pos), null);
+        check(!allowed && data.graves.isEmpty() && bagsOnGround(level, base, Items.GOLD_INGOT) == 33, "breaking drops the backpack once, intact");
+        clearItems(level);
+
+        // 21) a backpack-only death (empty inventory) still makes a grave
+        p.getInventory().clearContent();
+        dev.lumenmc.backpacks.WornBackpack.set(p, bag());
+        p.setHealth(20);
+        p.die(level.damageSources().generic());
+        check(data.graves.size() == 1 && data.graves.get(0).items.isEmpty() && !data.graves.get(0).worn.isEmpty(), "only a backpack: still a grave");
+        for (Grave x : new java.util.ArrayList<>(data.graves)) Graves.release(level, data, x, false);
+        clearItems(level);
+
+        // 22) keepInventory: no grave, backpack stays worn
+        ItemStack kept = bag();
+        dev.lumenmc.backpacks.WornBackpack.set(p, kept);
+        fill(p);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, true, server);
+        p.setHealth(20);
+        p.die(level.damageSources().generic());
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, false, server);
+        check(data.graves.isEmpty() && dev.lumenmc.backpacks.WornBackpack.get(p) == kept && itemsNear(level, base).isEmpty(), "keepInventory: no grave, backpack stays worn");
+        dev.lumenmc.backpacks.WornBackpack.take(p);
+        p.getInventory().clearContent();
+
+        // 23) graves disabled: LumenBackpacks drops its own backpack as before
+        c.enabled = false;
+        dev.lumenmc.backpacks.WornBackpack.set(p, bag());
+        p.setHealth(20);
+        p.die(level.damageSources().generic());
+        check(data.graves.isEmpty() && bagsOnGround(level, base, Items.GOLD_INGOT) == 33, "enabled=false: backpack dropped by LumenBackpacks, once");
+        c.enabled = true;
+        clearItems(level);
     }
 }

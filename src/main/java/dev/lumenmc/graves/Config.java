@@ -24,6 +24,8 @@ public final class Config {
     public int searchRadius = 3;
     /** How many blocks above the death spot to look (void and lava deaths). */
     public int searchUp = 32;
+    /** Recovering a grave wears the worn backpack again when the player has none on (needs LumenBackpacks). Otherwise it goes to the inventory. */
+    public boolean reequipBackpack = true;
     /** Items dropped by a grave (expired or broken) never despawn. */
     public boolean dropsNeverDespawn = true;
 

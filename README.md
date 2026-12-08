@@ -15,6 +15,7 @@ When you die, your items wait in a grave (a player head with your skin) for a fe
 - Void and lava deaths: the grave goes to the nearest free block above (never in lava), inside the world.
 - `keepInventory` on, or nothing to carry: no grave.
 - A grave in a chunk that is not loaded waits in the saved data and its block appears when the chunk loads. If the block is destroyed (explosion, piston), the items drop where it was.
+- **LumenBackpacks (optional).** If it is installed, the equipped backpack goes in the grave too, with all its contents (it is not in the inventory list, so it needs this). Recovering the grave wears it again when you have none on (`reequipBackpack`), otherwise it goes to the inventory, or to your feet if there is no room. Breaking or expiry drop it as an item. LumenGraves takes it first, so LumenBackpacks never drops a second copy. Without LumenBackpacks nothing changes.
 - Messages in English or Spanish depending on the player's game language (any `es_*` is Spanish).
 
 ## Config
@@ -29,6 +30,7 @@ When you die, your items wait in a grave (a player head with your skin) for a fe
 | `searchRadius` | `3` | Blocks around the death spot to look for a free block |
 | `searchUp` | `32` | Blocks above to look (void, lava, water) |
 | `dropsNeverDespawn` | `true` | Items dropped by a grave never despawn |
+| `reequipBackpack` | `true` | Recovering a grave wears the backpack again if the slot is free (LumenBackpacks only) |
 
 ## Migrating from UniversalGraves
 Existing UniversalGraves graves are **not** migrated. Before switching, have players open their graves, then remove the UniversalGraves jar and install LumenGraves. Do not run both: each would try to take the death drops.

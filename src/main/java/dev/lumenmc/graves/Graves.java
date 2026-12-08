@@ -1,6 +1,7 @@
 package dev.lumenmc.graves;
 
 import com.mojang.authlib.GameProfile;
+import dev.lumenmc.graves.compat.Backpacks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
@@ -51,27 +52,33 @@ public final class Graves {
     public static boolean capture(ServerPlayer p) {
         if (!Config.INSTANCE.enabled) return false;
         Inventory inv = p.getInventory();
+        ItemStack worn = Backpacks.takeWorn(p); // LumenBackpacks drops it in its own death hook, which runs after this one: nothing is left to drop twice
         List<ItemStack> items = new ArrayList<>();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
             if (!s.isEmpty()) items.add(s.copy());
         }
-        if (items.isEmpty()) return false;
+        if (items.isEmpty() && worn.isEmpty()) return false;
         inv.clearContent();
         ServerLevel level = (ServerLevel) p.level();
         try {
-            create(level, p.blockPosition(), p.getUUID(), p.getGameProfile().name(), items, p, p.getYRot());
+            create(level, p.blockPosition(), p.getUUID(), p.getGameProfile().name(), items, worn, p, p.getYRot());
         } catch (Throwable t) {
             // never lose a player's items: fall back to the vanilla drop
             System.err.println("[LumenGraves] could not create the grave, dropping the items: " + t);
             t.printStackTrace();
             dropItems(level, p.blockPosition(), items);
+            dropItems(level, p.blockPosition(), List.of(worn));
         }
         return true;
     }
 
     /** Creates a grave (or drops the items when there is no usable spot). Returns the grave, or null when the items were dropped. */
     public static Grave create(ServerLevel level, BlockPos death, UUID owner, String ownerName, List<ItemStack> items, ServerPlayer online, float yaw) {
+        return create(level, death, owner, ownerName, items, ItemStack.EMPTY, online, yaw);
+    }
+
+    public static Grave create(ServerLevel level, BlockPos death, UUID owner, String ownerName, List<ItemStack> items, ItemStack worn, ServerPlayer online, float yaw) {
         Config c = Config.INSTANCE;
         MinecraftServer server = level.getServer();
         GraveData data = data(server);
@@ -79,11 +86,12 @@ public final class Graves {
         BlockPos spot = SpotFinder.find(level, death, c.searchRadius, c.searchUp);
         if (spot == null) {
             dropItems(level, death, items);
+            dropItems(level, death, List.of(worn));
             return null;
         }
         long now = System.currentTimeMillis();
         int rotation = Mth.floor(yaw * 16.0F / 360.0F + 0.5F) & 15;
-        Grave g = new Grave(UUID.randomUUID(), owner, ownerName, level.dimension(), spot, now, now + c.durationMillis(), false, c.notify, rotation, items);
+        Grave g = new Grave(UUID.randomUUID(), owner, ownerName, level.dimension(), spot, now, now + c.durationMillis(), false, c.notify, rotation, items, worn);
         data.add(g);
         if (level.isLoaded(spot)) place(level, data, g, online);
         return g;
@@ -138,7 +146,7 @@ public final class Graves {
 
     /** Gives the items to the player; what does not fit drops at their feet. Removes the grave. */
     public static void claim(ServerPlayer player, ServerLevel level, GraveData data, Grave g) {
-        int stacks = g.items.size();
+        int stacks = g.stacks();
         int dropped = 0;
         for (ItemStack s : g.items) {
             ItemStack left = s.copy();
@@ -149,6 +157,17 @@ public final class Graves {
             }
         }
         g.items.clear();
+        if (!g.worn.isEmpty()) {
+            ItemStack bag = g.worn;
+            g.worn = ItemStack.EMPTY;
+            if (!(Config.INSTANCE.reequipBackpack && Backpacks.tryWear(player, bag))) {
+                player.getInventory().add(bag);
+                if (!bag.isEmpty()) {
+                    dropItem(level, player.position().x, player.position().y + 0.5, player.position().z, bag);
+                    dropped++;
+                }
+            }
+        }
         removeBlock(level, g);
         data.remove(g);
         player.containerMenu.broadcastChanges();
@@ -162,7 +181,9 @@ public final class Graves {
     /** Drops every item of the grave at its place and removes the grave and its block. */
     public static void release(ServerLevel level, GraveData data, Grave g, boolean expired) {
         dropItems(level, g.pos, g.items);
+        dropItems(level, g.pos, List.of(g.worn));
         g.items.clear();
+        g.worn = ItemStack.EMPTY;
         removeBlock(level, g);
         data.remove(g);
         if (expired && Config.INSTANCE.notify) {
