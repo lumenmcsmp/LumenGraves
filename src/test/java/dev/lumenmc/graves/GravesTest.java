@@ -1,0 +1,85 @@
+package dev.lumenmc.graves;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+class GravesTest {
+    @Test
+    void spanishVariantsGetSpanishAndEverythingElseEnglish() {
+        assertEquals("es_ar", Lang.fileFor("es_mx"));
+        assertEquals("en_us", Lang.fileFor("fr_fr"));
+        assertEquals("en_us", Lang.fileFor(null));
+    }
+
+    @Test
+    void bothLangFilesHaveTheSameKeysAndPlaceholders() {
+        var en = Lang.load("en_us");
+        var es = Lang.load("es_ar");
+        assertFalse(en.isEmpty());
+        assertEquals(en.keySet(), es.keySet());
+        Pattern ph = Pattern.compile("%\\d\\$s");
+        for (String k : en.keySet()) {
+            assertEquals(placeholders(ph, en.get(k)), placeholders(ph, es.get(k)), "placeholders in " + k);
+        }
+    }
+
+    private static List<String> placeholders(Pattern p, String s) {
+        Matcher m = p.matcher(s);
+        List<String> out = new java.util.ArrayList<>();
+        while (m.find()) out.add(m.group());
+        out.sort(null);
+        return out;
+    }
+
+    @Test
+    void messagesAreFormattedInTheClientLanguage() {
+        assertTrue(Lang.tr("es_ar", "lumengraves.opened", 3).contains("recuperaste 3"));
+        assertTrue(Lang.tr("en_us", "lumengraves.opened", 3).contains("3 stacks"));
+    }
+
+    @Test
+    void configSanitizeFixesBadValues() {
+        Config c = new Config();
+        c.hours = -2; c.maxGraves = -1; c.searchRadius = 99; c.searchUp = -5;
+        c.sanitize();
+        assertEquals(6.0, c.hours);
+        assertEquals(0, c.maxGraves);
+        assertEquals(16, c.searchRadius);
+        assertEquals(0, c.searchUp);
+        assertEquals(6 * 3_600_000L, new Config().durationMillis());
+    }
+
+    @Test
+    void offsetsAreNearestFirst() {
+        var o = SpotFinder.offsets(3);
+        assertEquals(49, o.size());
+        assertArrayEquals(new int[]{0, 0}, o.get(0));
+        int last = -1;
+        for (int[] v : o) {
+            int d = v[0] * v[0] + v[1] * v[1];
+            assertTrue(d >= last);
+            last = d;
+        }
+        assertEquals(1, SpotFinder.offsets(0).size());
+    }
+
+    @Test
+    void clampKeepsGravesInsideTheWorld() {
+        assertEquals(-64, SpotFinder.clampY(-500, -64, 320));
+        assertEquals(319, SpotFinder.clampY(900, -64, 320));
+        assertEquals(70, SpotFinder.clampY(70, -64, 320));
+    }
+
+    @Test
+    void timeAndHoursFormatting() {
+        assertEquals("6", Graves.hoursText(6.0));
+        assertEquals("1.5", Graves.hoursText(1.5));
+        assertEquals("1 h 05 min", Graves.remaining(65 * 60_000L));
+        assertEquals("0 h 00 min", Graves.remaining(-5));
+    }
+}

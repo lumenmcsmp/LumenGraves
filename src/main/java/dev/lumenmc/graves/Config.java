@@ -1,0 +1,60 @@
+package dev.lumenmc.graves;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** config/lumengraves.json. Read when the server starts. */
+public final class Config {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    public static Config INSTANCE = new Config();
+
+    /** Master switch. Off = vanilla death drops. */
+    public boolean enabled = true;
+    /** Hours a grave keeps the items before they drop on the ground. */
+    public double hours = 6.0;
+    /** Graves per player (0 = unlimited). Past the limit the oldest grave drops its items. */
+    public int maxGraves = 5;
+    /** Tell the player where the grave is when they respawn, and when a grave expires. */
+    public boolean notify = true;
+    /** How many blocks around the death spot to look for a free place when it is occupied. */
+    public int searchRadius = 3;
+    /** How many blocks above the death spot to look (void and lava deaths). */
+    public int searchUp = 32;
+    /** Items dropped by a grave (expired or broken) never despawn. */
+    public boolean dropsNeverDespawn = true;
+
+    /** Keeps values in a usable range. */
+    public Config sanitize() {
+        if (!(hours > 0) || Double.isInfinite(hours)) hours = 6.0;
+        if (maxGraves < 0) maxGraves = 0;
+        searchRadius = Math.max(0, Math.min(searchRadius, 16));
+        searchUp = Math.max(0, Math.min(searchUp, 256));
+        return this;
+    }
+
+    public long durationMillis() {
+        return (long) (hours * 3_600_000L);
+    }
+
+    public static void reload() {
+        Path path = FabricLoader.getInstance().getConfigDir().resolve("lumengraves.json");
+        Config c = null;
+        try {
+            if (Files.exists(path)) c = GSON.fromJson(Files.readString(path), Config.class);
+        } catch (Exception e) {
+            System.err.println("[LumenGraves] bad config, using defaults: " + e);
+        }
+        if (c == null) c = new Config();
+        INSTANCE = c.sanitize();
+        try {
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, GSON.toJson(INSTANCE));
+        } catch (Exception e) {
+            System.err.println("[LumenGraves] could not save config: " + e);
+        }
+    }
+}

@@ -1,0 +1,39 @@
+LumenGraves
+===========
+
+![LumenGraves](docs/thumbnail.png)
+
+**Report issues to:** https://github.com/lumenmcsmp/LumenGraves/issues
+
+When you die, your items wait in a grave (a player head with your skin) for a few hours, then drop on the ground there. A simple, light replacement for bigger grave mods.
+
+- **Server-side only.** Vanilla clients work, nothing to install. No custom blocks or items.
+- **No protection.** Anyone can open a grave (right click) or break it. There are no claims and no compass.
+- Right click: everything goes to your inventory, what does not fit drops at your feet. Sneak + right click builds next to it as usual.
+- Breaking a grave drops its items in place. After `hours` (default 6) the grave expires and drops them too. Dropped items never despawn (`dropsNeverDespawn`).
+- When you respawn you get a message with the dimension and coordinates (click the coordinates to copy them). `/graves` lists yours.
+- Void and lava deaths: the grave goes to the nearest free block above (never in lava), inside the world.
+- `keepInventory` on, or nothing to carry: no grave.
+- A grave in a chunk that is not loaded waits in the saved data and its block appears when the chunk loads. If the block is destroyed (explosion, piston), the items drop where it was.
+- Messages in English or Spanish depending on the player's game language (any `es_*` is Spanish).
+
+## Config
+`config/lumengraves.json`, read when the server starts:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Master switch (off = vanilla drops) |
+| `hours` | `6.0` | Hours a grave keeps the items |
+| `maxGraves` | `5` | Graves per player, 0 = unlimited. Past it the oldest grave drops its items |
+| `notify` | `true` | Tell the owner where the grave is / that it expired |
+| `searchRadius` | `3` | Blocks around the death spot to look for a free block |
+| `searchUp` | `32` | Blocks above to look (void, lava, water) |
+| `dropsNeverDespawn` | `true` | Items dropped by a grave never despawn |
+
+## Migrating from UniversalGraves
+Existing UniversalGraves graves are **not** migrated. Before switching, have players open their graves, then remove the UniversalGraves jar and install LumenGraves. Do not run both: each would try to take the death drops.
+
+## Build
+`./gradlew build`. Headless test with a real tick loop: `./gradlew runServerTest`.
+
+License: MIT.

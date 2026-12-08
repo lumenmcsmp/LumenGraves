@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lumengraves-gametest",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.lumenmc.graves.gametest.ServerTest"]
+  },
+  "depends": {"lumengraves": "*"}
+}

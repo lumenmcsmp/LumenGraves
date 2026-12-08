@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "lumengraves",
+  "version": "${version}",
+  "name": "LumenGraves",
+  "description": "Death graves for the whole server: your items wait in a player head for a few hours, then drop on the ground. Anyone can open or break a grave, there are no claims. Server-side only.\n\nReport issues to: https://github.com/lumenmcsmp/LumenGraves/issues",
+  "authors": [
+    "LumenMC"
+  ],
+  "contact": {
+    "homepage": "https://github.com/lumenmcsmp/LumenGraves",
+    "sources": "https://github.com/lumenmcsmp/LumenGraves",
+    "issues": "https://github.com/lumenmcsmp/LumenGraves/issues"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.lumenmc.graves.LumenGraves"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.3-",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "lumengraves.mixins.json"
+  ],
+  "icon": "assets/lumengraves/icon.png"
+}

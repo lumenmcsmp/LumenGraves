@@ -1,0 +1,13 @@
+{
+  "lumengraves.created": "Tus ítems están en una tumba en %1$s (%2$s). Los guarda por %3$s h y después se sueltan ahí. Cualquiera puede abrirla o romperla.",
+  "lumengraves.expired": "Tu tumba en %1$s (%2$s) venció: sus ítems se soltaron en el piso.",
+  "lumengraves.opened": "Tumba abierta: recuperaste %1$s stacks.",
+  "lumengraves.opened_full": "Tumba abierta: recuperaste %1$s stacks, %2$s cayeron a tus pies (inventario lleno).",
+  "lumengraves.list.none": "No tenés tumbas.",
+  "lumengraves.list.header": "Tus tumbas (%1$s):",
+  "lumengraves.list.entry": "- %1$s (%2$s), %3$s stacks, se sueltan en %4$s",
+  "lumengraves.copy": "Clic para copiar las coordenadas",
+  "lumengraves.dim.overworld": "Overworld",
+  "lumengraves.dim.nether": "Nether",
+  "lumengraves.dim.end": "End"
+}

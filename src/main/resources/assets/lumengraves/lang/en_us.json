@@ -1,0 +1,13 @@
+{
+  "lumengraves.created": "Your items are in a grave at %1$s in the %2$s. It keeps them for %3$s h, then they drop there. Anyone can open or break it.",
+  "lumengraves.expired": "Your grave at %1$s in the %2$s expired: its items dropped on the ground.",
+  "lumengraves.opened": "Grave opened: %1$s stacks recovered.",
+  "lumengraves.opened_full": "Grave opened: %1$s stacks recovered, %2$s dropped at your feet (inventory full).",
+  "lumengraves.list.none": "You have no graves.",
+  "lumengraves.list.header": "Your graves (%1$s):",
+  "lumengraves.list.entry": "- %1$s in the %2$s, %3$s stacks, drops in %4$s",
+  "lumengraves.copy": "Click to copy the coordinates",
+  "lumengraves.dim.overworld": "Overworld",
+  "lumengraves.dim.nether": "Nether",
+  "lumengraves.dim.end": "End"
+}
