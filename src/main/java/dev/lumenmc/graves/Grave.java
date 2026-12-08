@@ -8,6 +8,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.datafixers.util.Pair;
+import org.slf4j.Logger;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -25,9 +32,75 @@ public final class Grave {
             Codec.BOOL.fieldOf("placed").forGetter(g -> g.placed),
             Codec.BOOL.fieldOf("notify").forGetter(g -> g.notify),
             Codec.INT.fieldOf("rotation").forGetter(g -> g.rotation),
-            ItemStack.CODEC.listOf().fieldOf("items").forGetter(g -> g.items),
-            ItemStack.OPTIONAL_CODEC.optionalFieldOf("worn", ItemStack.EMPTY).forGetter(g -> g.worn)
-    ).apply(i, Grave::new));
+            Stored.LIST.fieldOf("items").forGetter(g -> new Stored(g.items, g.lostItems)),
+            Stored.SINGLE.optionalFieldOf("worn", Stored.NONE).forGetter(g -> g.worn.isEmpty() && g.lostWorn == null ? Stored.NONE
+                    : new Stored(g.worn.isEmpty() ? List.of() : List.of(g.worn), g.lostWorn == null ? List.of() : List.of(g.lostWorn)))
+    ).apply(i, Grave::fromStored));
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /**
+     * Items as saved: the ones that decode, plus the raw data of the ones that do not (a mod was removed, a component changed). Those are kept as they are
+     * so they are written back untouched, and one bad item never makes the whole saved data fail to load.
+     */
+    public record Stored(List<ItemStack> items, List<Dynamic<?>> lost) {
+        public static final Stored NONE = new Stored(List.of(), List.of());
+
+        public static final Codec<Stored> LIST = new Codec<>() {
+            @Override
+            public <T> DataResult<Pair<Stored, T>> decode(DynamicOps<T> ops, T input) {
+                return ops.getList(input).map(consumer -> {
+                    List<ItemStack> ok = new ArrayList<>();
+                    List<Dynamic<?>> bad = new ArrayList<>();
+                    consumer.accept(e -> {
+                        DataResult<ItemStack> r = ItemStack.CODEC.parse(ops, e);
+                        if (r.result().isPresent()) ok.add(r.result().get());
+                        else bad.add(lose(ops, e, r.error().map(DataResult.Error::message).orElse("?")));
+                    });
+                    return Pair.of(new Stored(ok, bad), input);
+                });
+            }
+
+            @Override
+            public <T> DataResult<T> encode(Stored s, DynamicOps<T> ops, T prefix) {
+                var b = ops.listBuilder();
+                for (ItemStack st : s.items) b.add(ItemStack.CODEC.encodeStart(ops, st));
+                for (Dynamic<?> d : s.lost) b.add(d.convert(ops).getValue());
+                return b.build(prefix);
+            }
+        };
+
+        public static final Codec<Stored> SINGLE = new Codec<>() {
+            @Override
+            public <T> DataResult<Pair<Stored, T>> decode(DynamicOps<T> ops, T input) {
+                DataResult<ItemStack> r = ItemStack.OPTIONAL_CODEC.parse(ops, input);
+                if (r.result().isPresent()) return DataResult.success(Pair.of(new Stored(r.result().get().isEmpty() ? List.of() : List.of(r.result().get()), List.of()), input));
+                return DataResult.success(Pair.of(new Stored(List.of(), List.of(lose(ops, input, r.error().map(DataResult.Error::message).orElse("?")))), input));
+            }
+
+            @Override
+            public <T> DataResult<T> encode(Stored s, DynamicOps<T> ops, T prefix) {
+                if (!s.lost.isEmpty()) return DataResult.success(s.lost.get(0).convert(ops).getValue());
+                if (!s.items.isEmpty()) return ItemStack.CODEC.encodeStart(ops, s.items.get(0));
+                return ItemStack.OPTIONAL_CODEC.encodeStart(ops, ItemStack.EMPTY);
+            }
+        };
+
+        private static <T> Dynamic<?> lose(DynamicOps<T> ops, T raw, String why) {
+            Dynamic<T> d = new Dynamic<>(ops, raw);
+            LOGGER.warn("[LumenGraves] a stored item cannot be read and is kept as it is (id={}, count={}): {}",
+                    d.get("id").asString("?"), d.get("count").asNumber().result().map(String::valueOf).orElse("?"), why);
+            return d;
+        }
+    }
+
+    private static Grave fromStored(UUID id, UUID owner, String ownerName, ResourceKey<Level> dim, BlockPos pos, long created, long expires, boolean placed,
+                                    boolean notify, int rotation, Stored items, Stored worn) {
+        Grave g = new Grave(id, owner, ownerName, dim, pos, created, expires, placed, notify, rotation, items.items(), worn.items().isEmpty() ? ItemStack.EMPTY : worn.items().get(0));
+        g.lostItems.addAll(items.lost());
+        if (!worn.lost().isEmpty()) g.lostWorn = worn.lost().get(0);
+        return g;
+    }
 
     public final UUID id;
     public final UUID owner;
@@ -45,6 +118,9 @@ public final class Grave {
     public final List<ItemStack> items;
     /** The equipped LumenBackpacks backpack with its contents (EMPTY if none). */
     public ItemStack worn;
+    /** Raw data of saved items that could not be decoded (kept so they are not lost when the world is saved again). */
+    public final List<Dynamic<?>> lostItems = new ArrayList<>();
+    public Dynamic<?> lostWorn;
 
     public Grave(UUID id, UUID owner, String ownerName, ResourceKey<Level> dimension, BlockPos pos, long created, long expires, boolean placed,
                  boolean notify, int rotation, List<ItemStack> items) {

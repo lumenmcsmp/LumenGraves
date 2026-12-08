@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+- Saved graves are read leniently: an item that cannot be decoded (its mod was removed, a component changed) no longer makes the whole saved data fail and wipe every grave. It is skipped with a WARN in the log (id and count when readable), the rest of the grave and all other graves load, and the raw data is written back untouched on every save (it decodes again if the mod returns). It is discarded, with a log line, only when its grave is opened, broken or expires.
+- If creating a grave fails after it was registered, the grave is removed again, so the items are dropped once and are not also stored.
+
 ## 0.2.2
 - Config: a `lumengraves.json` that cannot be parsed is no longer overwritten with the defaults (the server logs it and runs with defaults until you fix the file).
 - Config: `hours` is capped at 87600 (10 years); a huge value used to overflow the expiry time and drop every grave at once.

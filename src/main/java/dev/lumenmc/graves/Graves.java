@@ -35,6 +35,9 @@ import java.util.UUID;
 public final class Graves {
     private Graves() {}
 
+    /** Test only: runs right after a new grave is added to the saved data. */
+    public static volatile Runnable afterAddHook;
+
     public static GraveData data(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(GraveData.TYPE);
     }
@@ -93,7 +96,22 @@ public final class Graves {
         int rotation = Mth.floor(yaw * 16.0F / 360.0F + 0.5F) & 15;
         Grave g = new Grave(UUID.randomUUID(), owner, ownerName, level.dimension(), spot, now, now + c.durationMillis(), false, c.notify, rotation, items, worn);
         data.add(g);
-        if (level.isLoaded(spot)) place(level, data, g, online);
+        try {
+            if (afterAddHook != null) afterAddHook.run();
+            if (level.isLoaded(spot)) place(level, data, g, online);
+        } catch (RuntimeException | Error e) {
+            // undo: the caller drops the items, so the grave must not stay saved with them too
+            g.items.clear();
+            g.worn = ItemStack.EMPTY;
+            try {
+                if (isGraveBlock(level.getBlockState(g.pos)) && data.at(level.dimension(), g.pos) == g) level.setBlock(g.pos, Blocks.AIR.defaultBlockState(), 3);
+            } catch (Throwable ignored) {
+                // best effort
+            }
+            data.graves.remove(g);
+            data.setDirty();
+            throw e;
+        }
         return g;
     }
 

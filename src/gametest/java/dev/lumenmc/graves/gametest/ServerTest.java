@@ -269,6 +269,47 @@ public class ServerTest implements ModInitializer {
         level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
         clearItems(level);
 
+        // 29) saved data tolerates an item it cannot decode (removed mod): the other graves and items load, the raw item is kept on re-save
+        clearItems(level);
+        Grave ga = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.APPLE, 2), new ItemStack(Items.COAL, 4)), null, 0f);
+        Grave gb2 = Graves.create(level, base.east(8), p.getUUID(), "P", List.of(new ItemStack(Items.EMERALD, 9)), null, 0f);
+        var ops2 = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var tag2 = (net.minecraft.nbt.CompoundTag) GraveData.CODEC.encodeStart(ops2, data).getOrThrow();
+        var glist = tag2.getListOrEmpty("graves");
+        for (int gi = 0; gi < glist.size(); gi++) {
+            var gt = glist.getCompoundOrEmpty(gi);
+            if (!gt.getListOrEmpty("items").getCompoundOrEmpty(0).getStringOr("id", "").equals("minecraft:diamond")) continue;
+            gt.getListOrEmpty("items").getCompoundOrEmpty(1).putString("id", "gonemod:vanished_item");
+            gt.getListOrEmpty("items").getCompoundOrEmpty(2).putString("count", "not a number");
+        }
+        GraveData loaded = GraveData.CODEC.parse(ops2, tag2).getOrThrow();
+        Grave la = loaded.at(level.dimension(), ga.pos);
+        Grave lb = loaded.at(level.dimension(), gb2.pos);
+        check(loaded.graves.size() == 2 && lb != null && lb.items.size() == 1, "an unreadable item does not stop the other graves from loading");
+        check(la != null && la.items.size() == 1 && la.items.get(0).is(Items.DIAMOND) && la.items.get(0).getCount() == 3, "the readable items of that grave load");
+        check(la != null && la.lostItems.size() == 2, "the unreadable items are kept raw: " + (la == null ? -1 : la.lostItems.size()));
+        var again2 = (net.minecraft.nbt.CompoundTag) GraveData.CODEC.encodeStart(ops2, loaded).getOrThrow();
+        boolean kept = false;
+        var gl2 = again2.getListOrEmpty("graves");
+        for (int gi = 0; gi < gl2.size(); gi++) {
+            var its = gl2.getCompoundOrEmpty(gi).getListOrEmpty("items");
+            for (int k = 0; k < its.size(); k++) if (its.getCompoundOrEmpty(k).getStringOr("id", "").equals("gonemod:vanished_item")) kept = true;
+        }
+        check(kept, "re-saving writes the unreadable item back untouched");
+        for (Grave x : new java.util.ArrayList<>(data.graves)) Graves.release(level, data, x, false);
+        clearItems(level);
+
+        // 30) a failure after the grave was added to the data: no saved grave AND dropped items
+        fill(p);
+        p.setPos(0.5, -60, 0.5);
+        p.setHealth(20);
+        Graves.afterAddHook = () -> { throw new IllegalStateException("injected"); };
+        p.die(level.damageSources().generic());
+        Graves.afterAddHook = null;
+        check(data.graves.isEmpty(), "failed grave creation leaves nothing in the saved data");
+        check(itemsNear(level, base).size() == 4 && count(p) == 0, "items are dropped once instead: " + itemsNear(level, base).size());
+        clearItems(level);
+
         backpackTests(server, level, p, data, base);
     }
 

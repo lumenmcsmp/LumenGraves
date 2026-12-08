@@ -49,6 +49,9 @@ public final class GraveData extends SavedData {
 
     public void remove(Grave g) {
         graves.remove(g);
+        if (!g.lostItems.isEmpty() || g.lostWorn != null) {
+            System.err.println("[LumenGraves] a grave is removed with " + (g.lostItems.size() + (g.lostWorn != null ? 1 : 0)) + " stored item(s) that could not be read; they are discarded");
+        }
         setDirty();
     }
 }

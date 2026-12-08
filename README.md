@@ -35,6 +35,8 @@ When you die, your items wait in a grave (a player head with your skin) for a fe
 ## Migrating from UniversalGraves
 Existing UniversalGraves graves are **not** migrated. Before switching, have players open their graves, then remove the UniversalGraves jar and install LumenGraves. Do not run both: each would try to take the death drops.
 
+No hay migración desde UniversalGraves: abrí las tumbas viejas antes de quitar ese mod.
+
 ## Build
 `./gradlew build`. Headless test with a real tick loop: `./gradlew runServerTest`.
 
