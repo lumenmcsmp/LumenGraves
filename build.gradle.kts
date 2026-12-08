@@ -12,8 +12,8 @@ dependencies {
     implementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
     // LumenBackpacks: optional (isolated in compat/BackpackBridge). Release jar in libs/, not committed.
-    compileOnly(files("libs/lumenbackpacks-0.3.0+26.3.jar"))
-    localRuntime(files("libs/lumenbackpacks-0.3.0+26.3.jar"))
+    compileOnly(files("libs/lumenbackpacks-0.4.0+26.3.jar"))
+    localRuntime(files("libs/lumenbackpacks-0.4.0+26.3.jar"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -66,7 +66,7 @@ tasks.register("prepareServerTest") {
         File(d, "server.properties").writeText(
             "online-mode=false\nlevel-type=minecraft\\:flat\nspawn-protection=0\nview-distance=4\n" +
             "simulation-distance=4\nspawn-monsters=false\nspawn-animals=false\ngenerate-structures=false\n" +
-            "level-name=world\nmax-tick-time=-1\n")
+            "level-name=world\nmax-tick-time=-1\nserver-port=25818\n")
         File(d, "world").deleteRecursively()
         File(d, "config").deleteRecursively()
     }

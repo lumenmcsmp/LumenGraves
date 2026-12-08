@@ -265,6 +265,38 @@ public class ServerTest implements ModInitializer {
         return n;
     }
 
+
+    /** Per-item totals inside a backpack (all slots, looking into shulkers). */
+    private static java.util.Map<net.minecraft.world.item.Item, Integer> totals(ItemStack bag) {
+        java.util.Map<net.minecraft.world.item.Item, Integer> m = new java.util.HashMap<>();
+        for (ItemStack s : dev.lumenmc.backpacks.BackpackData.read(bag)) {
+            if (s.isEmpty()) continue;
+            m.merge(s.getItem(), s.getCount(), Integer::sum);
+            var c = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
+            if (c != null) for (ItemStack t : c.nonEmptyItemCopyStream().toList()) m.merge(t.getItem(), t.getCount(), Integer::sum);
+        }
+        return m;
+    }
+
+    /** A 108-slot backpack with items in high slots (&gt;54), a shulker at 100 and tool/power items. */
+    private static ItemStack bigBag() {
+        ItemStack b = dev.lumenmc.backpacks.ModItems.backpack();
+        java.util.ArrayList<ItemStack> in = new java.util.ArrayList<>();
+        for (int i = 0; i < dev.lumenmc.backpacks.BackpackLayout.TOTAL; i++) in.add(ItemStack.EMPTY);
+        ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+        shulker.set(net.minecraft.core.component.DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.fromItems(List.of(new ItemStack(Items.EMERALD, 7), new ItemStack(Items.DIAMOND, 3))));
+        in.set(100, shulker);
+        in.set(107, new ItemStack(Items.GOLD_INGOT, 33));
+        in.set(60, new ItemStack(Items.IRON_INGOT, 64));
+        in.set(55, new ItemStack(Items.COAL, 12));
+        in.set(2, new ItemStack(Items.STICK, 5));
+        in.set(dev.lumenmc.backpacks.BackpackLayout.TOOL_SLOT, new ItemStack(Items.DIAMOND_PICKAXE));
+        in.set(dev.lumenmc.backpacks.BackpackLayout.POWER_SLOT, new ItemStack(Items.NETHER_STAR));
+        dev.lumenmc.backpacks.BackpackData.write(b, in);
+        return b;
+    }
+
     private void backpackTests(MinecraftServer server, ServerLevel level, ServerPlayer p, GraveData data, BlockPos base) {
         Config c = Config.INSTANCE;
         check(dev.lumenmc.graves.compat.Backpacks.loaded(), "lumenbackpacks is loaded for the integration tests");
@@ -395,6 +427,40 @@ public class ServerTest implements ModInitializer {
         int mine2 = 0;
         for (int i = 0; i < q.getInventory().getContainerSize(); i++) if (dev.lumenmc.backpacks.BackpackData.isBackpack(q.getInventory().getItem(i))) mine2 += inside(q.getInventory().getItem(i), Items.EMERALD);
         check(mine2 == 7 && dev.lumenmc.backpacks.WornBackpack.get(q).isEmpty(), "recovering gives the inventory backpack back once, intact, not worn");
+        q.getInventory().clearContent();
+        clearItems(level);
+
+        // 25) 0.4.0: a worn 108-slot backpack (items above slot 54, shulker inside, tool + power) survives death and recovery exactly
+        for (Grave x : new java.util.ArrayList<>(data.graves)) Graves.release(level, data, x, false);
+        clearItems(level);
+        p.getInventory().clearContent();
+        q.getInventory().clearContent();
+        dev.lumenmc.backpacks.WornBackpack.take(p);
+        dev.lumenmc.backpacks.WornBackpack.take(q);
+        ItemStack big = bigBag();
+        var before = totals(big);
+        check(before.get(Items.GOLD_INGOT) == 33 && before.get(Items.EMERALD) == 7 && before.get(Items.NETHER_STAR) == 1, "108-slot fixture is what we think it is");
+        dev.lumenmc.backpacks.WornBackpack.set(p, big);
+        p.setPos(0.5, -60, 0.5);
+        p.setHealth(20);
+        p.die(level.damageSources().generic());
+        check(data.graves.size() == 1 && !data.graves.get(0).worn.isEmpty(), "108-slot backpack: one grave holding it");
+        Grave gBig = data.graves.get(0);
+        check(totals(gBig.worn).equals(before), "108-slot backpack in the grave: exact per-item totals " + totals(gBig.worn));
+        check(dev.lumenmc.backpacks.BackpackData.read(gBig.worn).get(107).is(Items.GOLD_INGOT) && dev.lumenmc.backpacks.BackpackData.read(gBig.worn).get(100).is(Items.SHULKER_BOX),
+                "high slots keep their index in the grave");
+        check(bagsOnGround(level, base, Items.GOLD_INGOT) == 0 && itemsNear(level, base).isEmpty(), "108-slot backpack not duplicated on the ground");
+        var ops5 = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        GraveData back5 = GraveData.CODEC.parse(ops5, GraveData.CODEC.encodeStart(ops5, data).getOrThrow()).getOrThrow();
+        Grave gb5 = back5.at(level.dimension(), gBig.pos);
+        check(gb5 != null && totals(gb5.worn).equals(before), "108-slot backpack survives save/load exactly");
+        Graves.claim(q, level, data, gBig);
+        ItemStack w5 = dev.lumenmc.backpacks.WornBackpack.get(q);
+        check(!w5.isEmpty() && totals(w5).equals(before), "recovering re-equips the 108-slot backpack with exact totals");
+        check(dev.lumenmc.backpacks.BackpackData.read(w5).get(107).is(Items.GOLD_INGOT) && dev.lumenmc.backpacks.BackpackData.read(w5).get(100).is(Items.SHULKER_BOX)
+                && dev.lumenmc.backpacks.BackpackData.read(w5).get(dev.lumenmc.backpacks.BackpackLayout.TOOL_SLOT).is(Items.DIAMOND_PICKAXE),
+                "recovered backpack keeps slot positions (storage 107, shulker 100, tool slot)");
+        dev.lumenmc.backpacks.WornBackpack.take(q);
         q.getInventory().clearContent();
         clearItems(level);
     }
