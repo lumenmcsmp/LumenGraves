@@ -11,6 +11,8 @@ import java.nio.file.Path;
 public final class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public static Config INSTANCE = new Config();
+    /** Ten years: a bigger value would overflow the expiry time. */
+    static final double MAX_HOURS = 87_600;
 
     /** Master switch. Off = vanilla death drops. */
     public boolean enabled = true;
@@ -32,6 +34,7 @@ public final class Config {
     /** Keeps values in a usable range. */
     public Config sanitize() {
         if (!(hours > 0) || Double.isInfinite(hours)) hours = 6.0;
+        hours = Math.min(hours, MAX_HOURS); // expires = now + millis must not overflow a long
         if (maxGraves < 0) maxGraves = 0;
         searchRadius = Math.max(0, Math.min(searchRadius, 16));
         searchUp = Math.max(0, Math.min(searchUp, 256));
@@ -43,20 +46,29 @@ public final class Config {
     }
 
     public static void reload() {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve("lumengraves.json");
+        INSTANCE = load(FabricLoader.getInstance().getConfigDir().resolve("lumengraves.json"));
+    }
+
+    /** Reads the file (defaults if missing). A file that cannot be parsed is left untouched (never overwritten) and defaults are used. */
+    static Config load(Path path) {
         Config c = null;
+        boolean broken = false;
         try {
             if (Files.exists(path)) c = GSON.fromJson(Files.readString(path), Config.class);
         } catch (Exception e) {
-            System.err.println("[LumenGraves] bad config, using defaults: " + e);
+            broken = true;
+            System.err.println("[LumenGraves] bad config " + path.getFileName() + ", using defaults and leaving the file as it is: " + e);
         }
         if (c == null) c = new Config();
-        INSTANCE = c.sanitize();
-        try {
-            Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(INSTANCE));
-        } catch (Exception e) {
-            System.err.println("[LumenGraves] could not save config: " + e);
+        c.sanitize();
+        if (!broken) {
+            try {
+                Files.createDirectories(path.getParent());
+                Files.writeString(path, GSON.toJson(c));
+            } catch (Exception e) {
+                System.err.println("[LumenGraves] could not save config: " + e);
+            }
         }
+        return c;
     }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+- Config: a `lumengraves.json` that cannot be parsed is no longer overwritten with the defaults (the server logs it and runs with defaults until you fix the file).
+- Config: `hours` is capped at 87600 (10 years); a huge value used to overflow the expiry time and drop every grave at once.
+- More tests: vanishing curse, two graves at one spot, double click, lava.
+
 ## 0.2.1
 - `recommends` now asks for LumenBackpacks >=0.4.0 (108-slot backpacks, new layout). No code change: tested a worn 108-slot backpack with items above slot 54, a shulker inside and tool/power slots; the grave keeps exact per-item totals and slot positions, survives save/load and comes back intact on recovery.
 

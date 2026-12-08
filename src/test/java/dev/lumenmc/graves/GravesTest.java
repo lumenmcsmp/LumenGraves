@@ -82,4 +82,29 @@ class GravesTest {
         assertEquals("1 h 05 min", Graves.remaining(65 * 60_000L));
         assertEquals("0 h 00 min", Graves.remaining(-5));
     }
+
+    @Test
+    void hugeHoursDoNotOverflowTheExpiry() {
+        Config c = new Config();
+        c.hours = 1e300;
+        c.sanitize();
+        assertTrue(System.currentTimeMillis() + c.durationMillis() > System.currentTimeMillis());
+        c.hours = Double.NaN;
+        assertEquals(6.0, c.sanitize().hours);
+    }
+
+    @Test
+    void brokenConfigFileIsKeptAndDefaultsAreUsed(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path f = dir.resolve("lumengraves.json");
+        String broken = "{ \"hours\": 12, oops";
+        java.nio.file.Files.writeString(f, broken);
+        Config c = Config.load(f);
+        assertEquals(6.0, c.hours);
+        assertEquals(broken, java.nio.file.Files.readString(f), "the user's file must not be overwritten");
+        java.nio.file.Files.writeString(f, "{\"hours\": 12}");
+        assertEquals(12.0, Config.load(f).hours);
+        java.nio.file.Files.delete(f);
+        Config.load(f);
+        assertTrue(java.nio.file.Files.readString(f).contains("maxGraves"), "defaults are written when there is no file");
+    }
 }

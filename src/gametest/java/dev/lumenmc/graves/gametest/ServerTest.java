@@ -231,6 +231,44 @@ public class ServerTest implements ModInitializer {
         Graves.release(level, data, gd, false);
         clearItems(level);
 
+        // 26) vanishing curse: the cursed item is destroyed, never kept in the grave nor dropped; the rest is kept
+        clearItems(level);
+        fill(p);
+        ItemStack cursed = new ItemStack(Items.DIAMOND_SWORD);
+        cursed.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.VANISHING_CURSE), 1);
+        p.getInventory().add(cursed);
+        p.setPos(0.5, -60, 0.5);
+        p.setHealth(20);
+        p.die(level.damageSources().generic());
+        check(data.graves.size() == 1 && data.graves.get(0).items.stream().noneMatch(s -> s.is(Items.DIAMOND_SWORD)), "vanishing curse item is not kept in the grave");
+        check(data.graves.size() == 1 && data.graves.get(0).items.size() == 4, "the other 4 stacks are kept");
+        check(itemsNear(level, base).isEmpty(), "vanishing curse item is not dropped either");
+        for (Grave x : new java.util.ArrayList<>(data.graves)) Graves.release(level, data, x, false);
+        clearItems(level);
+
+        // 27) two graves at the same death spot: different blocks, each opens on its own, a second click does nothing
+        Grave s1 = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.STICK, 1)), null, 0f);
+        Grave s2 = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.COAL, 2)), null, 0f);
+        check(!s1.pos.equals(s2.pos) && data.at(level.dimension(), s1.pos) == s1 && data.at(level.dimension(), s2.pos) == s2, "two graves from the same death spot get different blocks");
+        q.getInventory().clearContent();
+        BlockPos s1p = s1.pos;
+        var hit1 = new BlockHitResult(Vec3.atCenterOf(s1p), Direction.UP, s1p, false);
+        UseBlockCallback.EVENT.invoker().interact(q, level, InteractionHand.MAIN_HAND, hit1);
+        InteractionResult again = UseBlockCallback.EVENT.invoker().interact(q, level, InteractionHand.MAIN_HAND, hit1);
+        check(again != InteractionResult.SUCCESS && q.getInventory().countItem(Items.STICK) == 1 && data.graves.contains(s2) && level.getBlockState(s2.pos).is(Blocks.PLAYER_HEAD),
+                "double click gives the items once and leaves the other grave alone");
+        Graves.release(level, data, s2, false);
+        clearItems(level);
+
+        // 28) lava at the death spot: the grave is never placed in lava
+        level.setBlock(base, Blocks.LAVA.defaultBlockState(), 3);
+        Grave lv = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.STICK)), null, 0f);
+        check(lv != null && !lv.pos.equals(base) && !level.getBlockState(lv.pos).is(Blocks.LAVA) && level.getBlockState(lv.pos).is(Blocks.PLAYER_HEAD), "grave next to the lava, not in it");
+        Graves.release(level, data, lv, false);
+        level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
+        clearItems(level);
+
         backpackTests(server, level, p, data, base);
     }
 
