@@ -16,7 +16,9 @@ import com.mojang.datafixers.util.Pair;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** One grave: where it is, whose it was, when it expires and the items it keeps. Saved with the world. */
@@ -32,9 +34,10 @@ public final class Grave {
             Codec.BOOL.fieldOf("placed").forGetter(g -> g.placed),
             Codec.BOOL.fieldOf("notify").forGetter(g -> g.notify),
             Codec.INT.fieldOf("rotation").forGetter(g -> g.rotation),
-            Stored.LIST.fieldOf("items").forGetter(g -> new Stored(g.items, g.lostItems)),
+            Stored.LIST.fieldOf("items").forGetter(g -> new Stored(g.items, g.lostItems, g.slots)),
             Stored.SINGLE.optionalFieldOf("worn", Stored.NONE).forGetter(g -> g.worn.isEmpty() && g.lostWorn == null ? Stored.NONE
-                    : new Stored(g.worn.isEmpty() ? List.of() : List.of(g.worn), g.lostWorn == null ? List.of() : List.of(g.lostWorn)))
+                    : new Stored(g.worn.isEmpty() ? List.of() : List.of(g.worn), g.lostWorn == null ? List.of() : List.of(g.lostWorn))),
+            Codec.INT.optionalFieldOf("xp", 0).forGetter(g -> g.xp)
     ).apply(i, Grave::fromStored));
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -43,7 +46,14 @@ public final class Grave {
      * Items as saved: the ones that decode, plus the raw data of the ones that do not (a mod was removed, a component changed). Those are kept as they are
      * so they are written back untouched, and one bad item never makes the whole saved data fail to load.
      */
-    public record Stored(List<ItemStack> items, List<Dynamic<?>> lost) {
+    public record Stored(List<ItemStack> items, List<Dynamic<?>> lost, Map<ItemStack, Integer> slots) {
+        /** Extra key inside an item's own entry: the inventory slot it was in when the player died. */
+        private static final String SLOT = "lumengraves_slot";
+
+        public Stored(List<ItemStack> items, List<Dynamic<?>> lost) {
+            this(items, lost, Map.of());
+        }
+
         public static final Stored NONE = new Stored(List.of(), List.of());
 
         public static final Codec<Stored> LIST = new Codec<>() {
@@ -52,19 +62,27 @@ public final class Grave {
                 return ops.getList(input).map(consumer -> {
                     List<ItemStack> ok = new ArrayList<>();
                     List<Dynamic<?>> bad = new ArrayList<>();
+                    Map<ItemStack, Integer> slots = new IdentityHashMap<>();
                     consumer.accept(e -> {
                         DataResult<ItemStack> r = ItemStack.CODEC.parse(ops, e);
-                        if (r.result().isPresent()) ok.add(r.result().get());
+                        if (r.result().isPresent()) {
+                            ok.add(r.result().get());
+                            ops.get(e, SLOT).flatMap(ops::getNumberValue).result().ifPresent(n -> slots.put(r.result().get(), n.intValue()));
+                        }
                         else bad.add(lose(ops, e, r.error().map(DataResult.Error::message).orElse("?")));
                     });
-                    return Pair.of(new Stored(ok, bad), input);
+                    return Pair.of(new Stored(ok, bad, slots), input);
                 });
             }
 
             @Override
             public <T> DataResult<T> encode(Stored s, DynamicOps<T> ops, T prefix) {
                 var b = ops.listBuilder();
-                for (ItemStack st : s.items) b.add(ItemStack.CODEC.encodeStart(ops, st));
+                for (ItemStack st : s.items) {
+                    DataResult<T> entry = ItemStack.CODEC.encodeStart(ops, st);
+                    Integer slot = s.slots.get(st);
+                    b.add(slot == null ? entry : entry.flatMap(t -> ops.mergeToMap(t, ops.createString(SLOT), ops.createInt(slot))));
+                }
                 for (Dynamic<?> d : s.lost) b.add(d.convert(ops).getValue());
                 return b.build(prefix);
             }
@@ -95,9 +113,11 @@ public final class Grave {
     }
 
     private static Grave fromStored(UUID id, UUID owner, String ownerName, ResourceKey<Level> dim, BlockPos pos, long created, long expires, boolean placed,
-                                    boolean notify, int rotation, Stored items, Stored worn) {
+                                    boolean notify, int rotation, Stored items, Stored worn, int xp) {
         Grave g = new Grave(id, owner, ownerName, dim, pos, created, expires, placed, notify, rotation, items.items(), worn.items().isEmpty() ? ItemStack.EMPTY : worn.items().get(0));
         g.lostItems.addAll(items.lost());
+        g.slots.putAll(items.slots());
+        g.xp = xp;
         if (!worn.lost().isEmpty()) g.lostWorn = worn.lost().get(0);
         return g;
     }
@@ -116,6 +136,10 @@ public final class Grave {
     public boolean notify;
     public int rotation;
     public final List<ItemStack> items;
+    /** Original inventory slot of the stacks in {@link #items} (by instance); stacks without one go anywhere. */
+    public final Map<ItemStack, Integer> slots = new IdentityHashMap<>();
+    /** Experience points the player had; given on opening, dropped as orbs when the grave is broken or expires. */
+    public int xp;
     /** The equipped LumenBackpacks backpack with its contents (EMPTY if none). */
     public ItemStack worn;
     /** Raw data of saved items that could not be decoded (kept so they are not lost when the world is saved again). */

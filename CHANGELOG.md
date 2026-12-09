@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+- Every stack returns to the slot it was in (hotbar, inventory, armor, offhand) when free, else to the inventory, else to your feet. A piece with Curse of Binding is only put back on its owner.
+- The grave keeps all your experience: given back on opening, dropped as orbs when it is broken or expires. Dying with only experience also makes a grave.
+- Existing graves load as before (no slots, no experience).
+
 ## 0.3.1
 - LumenBackpacks 0.5.0 (one backpack per player): opening a grave while you already have a backpack no longer gives you a second one. The grave's backpacks (equipped or carried) stay in the grave with a message, the other items are delivered, and you can open it again once you put yours away. A grave with several backpacks gives one per opening, the equipped one first. Break and expiry drop everything as before.
 - Requires LumenBackpacks 0.5.0 or newer when it is installed.

@@ -1,7 +1,8 @@
 {
-  "lumengraves.created": "Tus ítems están en una tumba en %1$s (%2$s). Los guarda por %3$s h y después se sueltan ahí. Cualquiera puede abrirla o romperla.",
+  "lumengraves.created": "Tus ítems y tu experiencia están en una tumba en %1$s (%2$s). Los guarda por %3$s h y después se sueltan ahí. Cualquiera puede abrirla o romperla.",
   "lumengraves.expired": "Tu tumba en %1$s (%2$s) venció: sus ítems se soltaron en el piso.",
   "lumengraves.opened": "Tumba abierta: recuperaste %1$s stacks.",
+  "lumengraves.opened_xp": "Tumba abierta: recuperaste tu experiencia.",
   "lumengraves.opened_full": "Tumba abierta: recuperaste %1$s stacks, %2$s cayeron a tus pies (inventario lleno).",
   "lumengraves.backpack_kept": "Recuperaste %1$s stacks (%2$s cayeron a tus pies). Una mochila quedó en la tumba: solo podés tener una. Dejá la tuya y volvé a abrir la tumba antes de que venza.",
   "lumengraves.list.none": "No tenés tumbas.",

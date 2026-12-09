@@ -232,6 +232,8 @@ public class ServerTest implements ModInitializer {
         Graves.release(level, data, gd, false);
         clearItems(level);
 
+        slotAndXpTests(server, level, p, q, data, base);
+
         // 26) vanishing curse: the cursed item is destroyed, never kept in the grave nor dropped; the rest is kept
         clearItems(level);
         fill(p);
@@ -554,6 +556,127 @@ public class ServerTest implements ModInitializer {
 
     private static int bagCount(ServerPlayer p) {
         return dev.lumenmc.backpacks.api.Backpacks.count(p);
+    }
+
+    private static int orbXp(ServerLevel level, BlockPos pos) {
+        int n = 0;
+        for (var o : level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, new AABB(pos).inflate(8))) {
+            var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+            o.saveWithoutId(out);
+            var tag = out.buildResult();
+            n += tag.getIntOr("Value", 0) * tag.getIntOr("Count", 1);
+        }
+        return n;
+    }
+
+    private static void clearOrbs(ServerLevel level) {
+        level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, new AABB(-50, -70, -50, 50, 300, 50)).forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
+    private static void noXp(ServerPlayer who) {
+        who.experienceLevel = 0;
+        who.experienceProgress = 0;
+        who.totalExperience = 0;
+    }
+
+    private static void open(ServerPlayer who, ServerLevel level, Grave g) {
+        UseBlockCallback.EVENT.invoker().interact(who, level, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(g.pos), Direction.UP, g.pos, false));
+    }
+
+    private static void die(ServerPlayer who, ServerLevel level) {
+        who.setPos(0.5, -60, 0.5);
+        who.setHealth(20);
+        who.die(level.damageSources().generic());
+    }
+
+    /** 0.4.0: every stack back to its slot, all the experience kept. */
+    private void slotAndXpTests(MinecraftServer server, ServerLevel level, ServerPlayer p, ServerPlayer q, GraveData data, BlockPos base) {
+        clearItems(level);
+        clearOrbs(level);
+        p.getInventory().clearContent();
+        q.getInventory().clearContent();
+        noXp(p);
+        noXp(q);
+        int[] slots = {3, 8, 20, 35, 36, 39, 40};
+        net.minecraft.world.item.Item[] kinds = {Items.STICK, Items.APPLE, Items.COAL, Items.BREAD, Items.IRON_BOOTS, Items.IRON_HELMET, Items.SHIELD};
+        for (int i = 0; i < slots.length; i++) p.getInventory().setItem(slots[i], new ItemStack(kinds[i]));
+        p.giveExperiencePoints(5000);
+        int lvl = p.experienceLevel;
+        float progress = p.experienceProgress;
+        die(p, level);
+        Grave g = data.graves.get(0);
+        check(g.xp == 5000 && p.experienceLevel == 0 && orbXp(level, base) == 0, "xp: all of it in the grave, no vanilla orbs (" + g.xp + ", orbs " + orbXp(level, base) + ")");
+        var ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var tag = GraveData.CODEC.encodeStart(ops, data).getOrThrow();
+        Grave back = GraveData.CODEC.parse(ops, tag).getOrThrow().at(level.dimension(), g.pos);
+        check(back.xp == 5000 && back.items.stream().map(back.slots::get).toList().equals(g.items.stream().map(g.slots::get).toList()) && back.slots.size() == 7,
+                "slots and xp survive save/load");
+        data.graves.set(0, back);
+        open(p, level, back);
+        boolean placed = true;
+        for (int i = 0; i < slots.length; i++) placed &= p.getInventory().getItem(slots[i]).is(kinds[i]);
+        check(placed && count(p) == 7, "every stack is back in its own slot (hotbar, inventory, armor, offhand)");
+        check(p.experienceLevel == lvl && Math.abs(p.experienceProgress - progress) < 0.01f && data.graves.isEmpty(), "xp given back: level " + p.experienceLevel);
+
+        // occupied slot: goes elsewhere, without taking another stack's slot
+        p.getInventory().clearContent();
+        noXp(p);
+        p.getInventory().setItem(0, new ItemStack(Items.STICK));
+        p.getInventory().setItem(1, new ItemStack(Items.APPLE));
+        die(p, level);
+        g = data.graves.get(0);
+        p.getInventory().setItem(0, new ItemStack(Items.DIRT));
+        open(p, level, g);
+        check(p.getInventory().getItem(0).is(Items.DIRT) && p.getInventory().getItem(1).is(Items.APPLE) && p.getInventory().getItem(2).is(Items.STICK),
+                "an occupied slot sends the stack to a free one");
+
+        // curse of binding: back on its owner, only in the inventory for anyone else
+        ItemStack bound = new ItemStack(Items.IRON_HELMET);
+        bound.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
+        for (ServerPlayer who : new ServerPlayer[]{p, q}) {
+            p.getInventory().clearContent();
+            q.getInventory().clearContent();
+            p.setItemSlot(EquipmentSlot.HEAD, bound.copy());
+            die(p, level);
+            open(who, level, data.graves.get(0));
+            check(who.getItemBySlot(EquipmentSlot.HEAD).isEmpty() != (who == p) && who.getInventory().countItem(Items.IRON_HELMET) == 1,
+                    who == p ? "binding: back on the owner's head" : "binding: someone else only carries it");
+        }
+
+        // only experience: still a grave; breaking it drops orbs
+        p.getInventory().clearContent();
+        noXp(p);
+        p.giveExperiencePoints(700);
+        die(p, level);
+        check(data.graves.size() == 1 && data.graves.get(0).items.isEmpty() && data.graves.get(0).xp == 700 && orbXp(level, base) == 0, "xp alone makes a grave");
+        g = data.graves.get(0);
+        PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, q, g.pos, level.getBlockState(g.pos), level.getBlockEntity(g.pos));
+        check(data.graves.isEmpty() && orbXp(level, base) == 700, "breaking drops the experience as orbs: " + orbXp(level, base));
+        clearOrbs(level);
+        p.giveExperiencePoints(300);
+        die(p, level);
+        data.graves.get(0).expires = 0;
+        Graves.tick(server);
+        check(data.graves.isEmpty() && orbXp(level, base) == 300, "expiry drops the experience: " + orbXp(level, base));
+        clearOrbs(level);
+
+        // keepInventory and graves off leave experience to vanilla
+        noXp(p);
+        p.giveExperiencePoints(500);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, true, server);
+        die(p, level);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, false, server);
+        check(data.graves.isEmpty() && p.totalExperience == 500 && orbXp(level, base) == 0, "keepInventory: experience stays with the player");
+        Config.INSTANCE.enabled = false;
+        die(p, level);
+        Config.INSTANCE.enabled = true;
+        check(data.graves.isEmpty() && orbXp(level, base) > 0, "graves off: vanilla orbs");
+        clearOrbs(level);
+        clearItems(level);
+        noXp(p);
+        p.getInventory().clearContent();
+        q.getInventory().clearContent();
     }
 
     private static void reset(ServerLevel level, GraveData data, ServerPlayer q) {

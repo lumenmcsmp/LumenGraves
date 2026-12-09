@@ -55,6 +55,15 @@ class GravesTest {
     }
 
     @Test
+    void totalExperienceComesFromLevelAndProgress() {
+        assertEquals(0, Graves.totalXp(0, 0f, 7));
+        assertEquals(352, Graves.totalXp(16, 0f, 42));
+        assertEquals(1507, Graves.totalXp(31, 0f, 121));
+        assertEquals(1628 + 65, Graves.totalXp(32, 0.5f, 130));
+        assertEquals(Integer.MAX_VALUE, Graves.totalXp(1_000_000, 0f, 9));
+    }
+
+    @Test
     void offsetsAreNearestFirst() {
         var o = SpotFinder.offsets(3);
         assertEquals(49, o.size());

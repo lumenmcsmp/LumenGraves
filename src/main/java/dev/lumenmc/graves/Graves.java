@@ -25,6 +25,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.ChatFormatting;
 
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.phys.Vec3;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -49,23 +55,38 @@ public final class Graves {
     // ---------------------------------------------------------------- death
 
     /**
-     * Called instead of Inventory.dropAll when a player dies without keepInventory. Takes everything the player carries into a grave and returns true,
-     * or returns false (nothing is touched) when graves are off or there is nothing to keep.
+     * Called instead of Inventory.dropAll when a player dies without keepInventory. Takes everything the player carries, and their experience, into a
+     * grave and returns true, or returns false (nothing is touched) when graves are off or there is nothing to keep.
      */
     public static boolean capture(ServerPlayer p) {
         if (!Config.INSTANCE.enabled) return false;
         Inventory inv = p.getInventory();
         ItemStack worn = Backpacks.takeWorn(p); // LumenBackpacks drops it in its own death hook, which runs after this one: nothing is left to drop twice
         List<ItemStack> items = new ArrayList<>();
+        Map<ItemStack, Integer> slots = new IdentityHashMap<>();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if (!s.isEmpty()) items.add(s.copy());
+            if (s.isEmpty()) continue;
+            ItemStack copy = s.copy();
+            items.add(copy);
+            slots.put(copy, i);
         }
-        if (items.isEmpty() && worn.isEmpty()) return false;
+        int xp = p.isSpectator() ? 0 : totalXp(p.experienceLevel, p.experienceProgress, p.getXpNeededForNextLevel());
+        if (items.isEmpty() && worn.isEmpty() && xp == 0) return false;
         inv.clearContent();
         ServerLevel level = (ServerLevel) p.level();
         try {
-            create(level, p.blockPosition(), p.getUUID(), p.getGameProfile().name(), items, worn, p, p.getYRot());
+            Grave g = create(level, p.blockPosition(), p.getUUID(), p.getGameProfile().name(), items, worn, p, p.getYRot());
+            if (g != null) {
+                g.slots.putAll(slots);
+                g.xp = xp;
+                data(level.getServer()).setDirty();
+                // vanilla drops the death orbs right after this, from the level: with none left there is nothing to drop twice
+                p.experienceLevel = 0;
+                p.experienceProgress = 0;
+                p.totalExperience = 0;
+                if (!data(level.getServer()).graves.contains(g)) dropXp(level, g); // it could not be placed and was released at once
+            }
         } catch (Throwable t) {
             // never lose a player's items: fall back to the vanilla drop
             System.err.println("[LumenGraves] could not create the grave, dropping the items: " + t);
@@ -74,6 +95,20 @@ public final class Graves {
             dropItems(level, p.blockPosition(), List.of(worn));
         }
         return true;
+    }
+
+    /** All the experience points behind a level and the progress to the next one ({@code totalExperience} is not reliable: enchanting and commands). */
+    static int totalXp(int level, float progress, int neededForNext) {
+        long l = Math.max(0, level);
+        double base = l <= 16 ? l * l + 6 * l : l <= 31 ? 2.5 * l * l - 40.5 * l + 360 : 4.5 * l * l - 162.5 * l + 2220;
+        return (int) Math.min(Integer.MAX_VALUE, (long) base + Math.round((double) Math.max(0, progress) * neededForNext));
+    }
+
+    private static void dropXp(ServerLevel level, Grave g) {
+        if (g.xp <= 0) return;
+        int y = SpotFinder.clampY(g.pos.getY(), level.getMinY(), level.getMaxY());
+        ExperienceOrb.award(level, new Vec3(g.pos.getX() + 0.5, y + 0.3, g.pos.getZ() + 0.5), g.xp);
+        g.xp = 0;
     }
 
     /** Creates a grave (or drops the items when there is no usable spot). Returns the grave, or null when the items were dropped. */
@@ -103,6 +138,7 @@ public final class Graves {
             // undo: the caller drops the items, so the grave must not stay saved with them too
             g.items.clear();
             g.worn = ItemStack.EMPTY;
+            g.xp = 0;
             try {
                 if (isGraveBlock(level.getBlockState(g.pos)) && data.at(level.dimension(), g.pos) == g) level.setBlock(g.pos, Blocks.AIR.defaultBlockState(), 3);
             } catch (Throwable ignored) {
@@ -168,16 +204,20 @@ public final class Graves {
      */
     public static void claim(ServerPlayer player, ServerLevel level, GraveData data, Grave g) {
         int before = g.stacks();
-        int dropped = 0;
+        int xp = g.xp;
+        g.xp = 0;
+        if (xp > 0) player.giveExperiencePoints(xp);
         // one backpack per claim, even if it fell at the feet: a second one on the ground could not be picked up
         boolean gaveBackpack = false;
         // the worn backpack goes first, so it is the one recovered when the grave has several
         ItemStack bag = g.worn;
+        List<ItemStack> rest = new ArrayList<>(); // what does not go back to its own slot
         if (!bag.isEmpty() && Backpacks.mayAcquire(player, bag)) {
             g.worn = ItemStack.EMPTY;
             gaveBackpack = true;
-            if (!(Config.INSTANCE.reequipBackpack && Backpacks.tryWear(player, bag))) dropped += give(player, level, bag);
+            if (!(Config.INSTANCE.reequipBackpack && Backpacks.tryWear(player, bag))) rest.add(bag);
         }
+        // every stack that can goes to its own slot first, so the others do not take those slots
         for (var it = g.items.iterator(); it.hasNext(); ) {
             ItemStack s = it.next();
             if (Backpacks.isBackpack(s)) {
@@ -185,8 +225,11 @@ public final class Graves {
                 gaveBackpack = true;
             }
             it.remove();
-            dropped += give(player, level, s.copy());
+            Integer slot = g.slots.remove(s);
+            if (slot == null || !restore(player, g, slot, s)) rest.add(s.copy());
         }
+        int dropped = 0;
+        for (ItemStack s : rest) dropped += give(player, level, s);
         int kept = g.stacks();
         if (kept == 0) {
             removeBlock(level, g);
@@ -200,9 +243,22 @@ public final class Graves {
             // always told, in chat: without it the grave looks broken
             player.sendSystemMessage(Component.literal(Lang.tr(lang, "lumengraves.backpack_kept", before - kept, dropped)));
         } else if (Config.INSTANCE.notify) {
-            String key = dropped == 0 ? "lumengraves.opened" : "lumengraves.opened_full";
+            String key = before == 0 && xp > 0 ? "lumengraves.opened_xp" : dropped == 0 ? "lumengraves.opened" : "lumengraves.opened_full";
             player.sendSystemMessage(Component.literal(Lang.tr(lang, key, before, dropped)), true);
         }
+    }
+
+    /**
+     * Puts a stack back in the slot it had, when that slot is free. Someone else opening the grave is never dressed in a piece with the curse of
+     * binding.
+     */
+    private static boolean restore(ServerPlayer player, Grave g, int slot, ItemStack stack) {
+        Inventory inv = player.getInventory();
+        if (slot < 0 || slot >= inv.getContainerSize() || !inv.getItem(slot).isEmpty()) return false;
+        if (slot >= Inventory.INVENTORY_SIZE && !player.getUUID().equals(g.owner)
+                && EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) return false;
+        inv.setItem(slot, stack.copy());
+        return true;
     }
 
     /** Puts a stack in the inventory, the rest at the player's feet. Returns 1 if something was dropped. */
@@ -218,7 +274,9 @@ public final class Graves {
         dropItems(level, g.pos, g.items);
         dropItems(level, g.pos, List.of(g.worn));
         g.items.clear();
+        g.slots.clear();
         g.worn = ItemStack.EMPTY;
+        dropXp(level, g);
         removeBlock(level, g);
         data.remove(g);
         if (expired && Config.INSTANCE.notify) {
