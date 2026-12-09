@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+- LumenBackpacks 0.5.0 (one backpack per player): opening a grave while you already have a backpack no longer gives you a second one. The grave's backpacks (equipped or carried) stay in the grave with a message, the other items are delivered, and you can open it again once you put yours away. A grave with several backpacks gives one per opening, the equipped one first. Break and expiry drop everything as before.
+- Requires LumenBackpacks 0.5.0 or newer when it is installed.
+
 ## 0.3.0
 - Graves now last 12 hours by default (was 6).
 - A config written by 0.2.3 or older with `hours` exactly `6.0` is raised to `12.0` once; other values are kept. The file gets `configVersion`. Existing graves keep their expiry.

@@ -3,6 +3,7 @@
   "lumengraves.expired": "Your grave at %1$s in the %2$s expired: its items dropped on the ground.",
   "lumengraves.opened": "Grave opened: %1$s stacks recovered.",
   "lumengraves.opened_full": "Grave opened: %1$s stacks recovered, %2$s dropped at your feet (inventory full).",
+  "lumengraves.backpack_kept": "Recovered %1$s stacks (%2$s dropped at your feet). A backpack stays in the grave: you can only have one. Put yours away and open the grave again before it expires.",
   "lumengraves.list.none": "You have no graves.",
   "lumengraves.list.header": "Your graves (%1$s):",
   "lumengraves.list.entry": "- %1$s in the %2$s, %3$s stacks, drops in %4$s",

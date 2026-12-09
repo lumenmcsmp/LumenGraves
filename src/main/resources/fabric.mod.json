@@ -26,7 +26,10 @@
     "fabric-api": "*"
   },
   "recommends": {
-    "lumenbackpacks": ">=0.4.0"
+    "lumenbackpacks": ">=0.5.0"
+  },
+  "breaks": {
+    "lumenbackpacks": "<0.5.0"
   },
   "mixins": [
     "lumengraves.mixins.json"

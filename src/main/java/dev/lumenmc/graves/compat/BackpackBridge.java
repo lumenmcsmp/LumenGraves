@@ -21,8 +21,13 @@ final class BackpackBridge {
         return BackpackData.isBackpack(s);
     }
 
+    /** False for a backpack when the player already has another one (one per player). True for anything else. */
+    static boolean mayAcquire(ServerPlayer p, ItemStack s) {
+        return dev.lumenmc.backpacks.api.Backpacks.mayAcquire(p, s);
+    }
+
     static boolean canWear(ServerPlayer p, ItemStack s) {
-        return isBackpack(s) && !WornBackpack.has(p);
+        return isBackpack(s) && !WornBackpack.has(p) && mayAcquire(p, s);
     }
 
     static void wear(ServerPlayer p, ItemStack s) {

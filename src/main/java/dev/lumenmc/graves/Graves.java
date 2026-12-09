@@ -162,38 +162,55 @@ public final class Graves {
 
     // ---------------------------------------------------------------- opening, breaking, expiring
 
-    /** Gives the items to the player; what does not fit drops at their feet. Removes the grave. */
+    /**
+     * Gives the items to the player; what does not fit drops at their feet. A backpack the player may not have (one per player) stays in the
+     * grave, which then stays too; otherwise the grave is removed.
+     */
     public static void claim(ServerPlayer player, ServerLevel level, GraveData data, Grave g) {
-        int stacks = g.stacks();
+        int before = g.stacks();
         int dropped = 0;
-        for (ItemStack s : g.items) {
-            ItemStack left = s.copy();
-            player.getInventory().add(left);
-            if (!left.isEmpty()) {
-                dropItem(level, player.position().x, player.position().y + 0.5, player.position().z, left);
-                dropped++;
-            }
-        }
-        g.items.clear();
-        if (!g.worn.isEmpty()) {
-            ItemStack bag = g.worn;
+        // one backpack per claim, even if it fell at the feet: a second one on the ground could not be picked up
+        boolean gaveBackpack = false;
+        // the worn backpack goes first, so it is the one recovered when the grave has several
+        ItemStack bag = g.worn;
+        if (!bag.isEmpty() && Backpacks.mayAcquire(player, bag)) {
             g.worn = ItemStack.EMPTY;
-            if (!(Config.INSTANCE.reequipBackpack && Backpacks.tryWear(player, bag))) {
-                player.getInventory().add(bag);
-                if (!bag.isEmpty()) {
-                    dropItem(level, player.position().x, player.position().y + 0.5, player.position().z, bag);
-                    dropped++;
-                }
+            gaveBackpack = true;
+            if (!(Config.INSTANCE.reequipBackpack && Backpacks.tryWear(player, bag))) dropped += give(player, level, bag);
+        }
+        for (var it = g.items.iterator(); it.hasNext(); ) {
+            ItemStack s = it.next();
+            if (Backpacks.isBackpack(s)) {
+                if (gaveBackpack || !Backpacks.mayAcquire(player, s)) continue;
+                gaveBackpack = true;
             }
+            it.remove();
+            dropped += give(player, level, s.copy());
         }
-        removeBlock(level, g);
-        data.remove(g);
+        int kept = g.stacks();
+        if (kept == 0) {
+            removeBlock(level, g);
+            data.remove(g);
+        } else {
+            data.setDirty();
+        }
         player.containerMenu.broadcastChanges();
-        if (Config.INSTANCE.notify) {
-            String lang = player.clientInformation().language();
+        String lang = player.clientInformation().language();
+        if (kept > 0) {
+            // always told, in chat: without it the grave looks broken
+            player.sendSystemMessage(Component.literal(Lang.tr(lang, "lumengraves.backpack_kept", before - kept, dropped)));
+        } else if (Config.INSTANCE.notify) {
             String key = dropped == 0 ? "lumengraves.opened" : "lumengraves.opened_full";
-            player.sendSystemMessage(Component.literal(Lang.tr(lang, key, stacks, dropped)), true);
+            player.sendSystemMessage(Component.literal(Lang.tr(lang, key, before, dropped)), true);
         }
+    }
+
+    /** Puts a stack in the inventory, the rest at the player's feet. Returns 1 if something was dropped. */
+    private static int give(ServerPlayer player, ServerLevel level, ItemStack stack) {
+        player.getInventory().add(stack);
+        if (stack.isEmpty()) return 0;
+        dropItem(level, player.position().x, player.position().y + 0.5, player.position().z, stack);
+        return 1;
     }
 
     /** Drops every item of the grave at its place and removes the grave and its block. */

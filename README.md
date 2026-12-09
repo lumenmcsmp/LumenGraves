@@ -9,13 +9,13 @@ When you die, your items wait in a grave (a player head with your skin) for a fe
 
 - **Server-side only.** Vanilla clients work, nothing to install. No custom blocks or items.
 - **No protection.** Anyone can open a grave (right click) or break it. There are no claims and no compass.
-- Right click: everything goes to your inventory, what does not fit drops at your feet. Sneak + right click builds next to it as usual.
+- Right click: everything goes to your inventory, what does not fit drops at your feet (backpacks: see below). Sneak + right click builds next to it as usual.
 - Breaking a grave drops its items in place. After `hours` (default 12) the grave expires and drops them too. Dropped items never despawn (`dropsNeverDespawn`).
 - When you respawn you get a message with the dimension and coordinates (click the coordinates to copy them). `/graves` lists yours.
 - Void and lava deaths: the grave goes to the nearest free block above (never in lava), inside the world.
 - `keepInventory` on, or nothing to carry: no grave.
 - A grave in a chunk that is not loaded waits in the saved data and its block appears when the chunk loads. If the block is destroyed (explosion, piston), the items drop where it was.
-- **LumenBackpacks (optional).** If it is installed, the equipped backpack goes in the grave too, with all its contents (it is not in the inventory list, so it needs this). Recovering the grave wears it again when you have none on (`reequipBackpack`), otherwise it goes to the inventory, or to your feet if there is no room. Breaking or expiry drop it as an item. LumenGraves takes it first, so LumenBackpacks never drops a second copy. Without LumenBackpacks nothing changes.
+- **LumenBackpacks (optional).** If it is installed, the equipped backpack goes in the grave too, with all its contents (it is not in the inventory list, so it needs this). Recovering the grave wears it again (`reequipBackpack`); with that off it goes to the inventory, or to your feet if there is no room. Needs LumenBackpacks 0.5.0 or newer, which allows one backpack per player: if you already have one, the grave's backpack **stays in the grave** (you get a message and the rest of the items). Put yours away and open the grave again; if the grave expires or is broken it drops as usual. Breaking or expiry drop it as an item. LumenGraves takes it first, so LumenBackpacks never drops a second copy. Without LumenBackpacks nothing changes.
 - Messages in English or Spanish depending on the player's game language (any `es_*` is Spanish).
 
 ## Config
