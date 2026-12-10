@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 - Every command now starts with `/lumen` (see the README); the old short names and aliases were removed.
 
 ## 0.4.0
