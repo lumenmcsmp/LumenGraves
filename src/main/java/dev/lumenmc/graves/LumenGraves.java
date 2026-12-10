@@ -55,7 +55,7 @@ public final class LumenGraves implements ModInitializer {
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Graves.notifyPending(newPlayer));
 
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
-                dispatcher.register(Commands.literal("graves").executes(ctx -> {
+                dispatcher.register(Commands.literal("lumengraves").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     String lang = p.clientInformation().language();
                     List<Grave> mine = Graves.data(ctx.getSource().getServer()).of(p.getUUID());

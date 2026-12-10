@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Every command now starts with `/lumen` (see the README); the old short names and aliases were removed.
+
 ## 0.4.0
 - Every stack returns to the slot it was in (hotbar, inventory, armor, offhand) when free, else to the inventory, else to your feet. A piece with Curse of Binding is only put back on its owner.
 - The grave keeps all your experience: given back on opening, dropped as orbs when it is broken or expires. Dying with only experience also makes a grave.
