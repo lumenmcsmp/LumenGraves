@@ -4,6 +4,7 @@ import dev.lumenmc.graves.Config;
 import dev.lumenmc.graves.Grave;
 import dev.lumenmc.graves.GraveData;
 import dev.lumenmc.graves.Graves;
+import dev.lumenmc.graves.GravesMenu;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -205,6 +206,19 @@ public class ServerTest implements ModInitializer {
         c.maxGraves = 5;
         for (Grave x : new java.util.ArrayList<>(data.graves)) Graves.release(level, data, x, false);
         clearItems(level);
+
+        // 11b) the chest menu lists my graves only, nothing can be taken out
+        {
+            Grave m1 = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.STICK)), null, 0f);
+            Grave m2 = Graves.create(level, base.east(8), q.getUUID(), "Other", List.of(new ItemStack(Items.STICK)), null, 0f);
+            GravesMenu menu = GravesMenu.create(1, p.getInventory(), p);
+            check(!menu.getContainer().getItem(0).isEmpty() && menu.getContainer().getItem(1).isEmpty(), "menu: one item for my grave, none for someone else's");
+            menu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, p);
+            check(menu.getCarried().isEmpty() && p.getInventory().isEmpty() && data.graves.contains(m1), "menu: nothing can be taken out and the grave stays");
+            Graves.release(level, data, m1, false);
+            Graves.release(level, data, m2, false);
+            clearItems(level);
+        }
 
         // 12) persistence: the saved data codec round-trips
         Grave gs = Graves.create(level, base, p.getUUID(), "P", List.of(new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.APPLE, 12)), null, 90f);

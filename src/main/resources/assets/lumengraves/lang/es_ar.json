@@ -11,5 +11,10 @@
   "lumengraves.copy": "Clic para copiar las coordenadas",
   "lumengraves.dim.overworld": "Overworld",
   "lumengraves.dim.nether": "Nether",
-  "lumengraves.dim.end": "End"
+  "lumengraves.dim.end": "End",
+  "lumengraves.menu.title": "Tus tumbas",
+  "lumengraves.menu.stacks": "%1$s stacks",
+  "lumengraves.menu.expires": "Se suelta en %1$s",
+  "lumengraves.menu.hint": "Click para ver dónde está",
+  "lumengraves.menu.located": "Tu tumba está en %1$s, %2$s. Se suelta en %3$s."
 }

@@ -58,19 +58,11 @@ public final class LumenGraves implements ModInitializer {
                 dispatcher.register(Commands.literal("lumengraves").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     String lang = p.clientInformation().language();
-                    List<Grave> mine = Graves.data(ctx.getSource().getServer()).of(p.getUUID());
-                    if (mine.isEmpty()) {
+                    if (Graves.data(ctx.getSource().getServer()).of(p.getUUID()).isEmpty()) {
                         ctx.getSource().sendSuccess(() -> Component.literal(Lang.tr(lang, "lumengraves.list.none")), false);
                         return 0;
                     }
-                    ctx.getSource().sendSuccess(() -> Component.literal(Lang.tr(lang, "lumengraves.list.header", mine.size())), false);
-                    long now = System.currentTimeMillis();
-                    for (Grave g : mine) {
-                        String coords = Graves.coords(g.pos);
-                        String line = Lang.tr(lang, "lumengraves.list.entry", coords, Graves.dimensionName(lang, g.dimension.identifier().toString()),
-                                g.stacks(), Graves.remaining(g.expires - now));
-                        ctx.getSource().sendSuccess(() -> Graves.clickable(line, coords, lang), false);
-                    }
+                    GravesMenu.open(p);
                     return Command.SINGLE_SUCCESS;
                 })));
     }

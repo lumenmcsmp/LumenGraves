@@ -11,5 +11,10 @@
   "lumengraves.copy": "Click to copy the coordinates",
   "lumengraves.dim.overworld": "Overworld",
   "lumengraves.dim.nether": "Nether",
-  "lumengraves.dim.end": "End"
+  "lumengraves.dim.end": "End",
+  "lumengraves.menu.title": "Your graves",
+  "lumengraves.menu.stacks": "%1$s stacks",
+  "lumengraves.menu.expires": "Drops in %1$s",
+  "lumengraves.menu.hint": "Click to see where it is",
+  "lumengraves.menu.located": "Your grave is at %1$s, %2$s. It drops in %3$s."
 }

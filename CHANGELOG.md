@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.0
+- `/lumengraves` opens a chest menu with your graves (works without any client mod): place, dimension, stacks and time left; click one to get its coordinates in chat.
+
 ## 0.5.0
 - Every command now starts with `/lumen` (see the README); the old short names and aliases were removed.
 
