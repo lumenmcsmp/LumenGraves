@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.0
+- Commands: everything the mod offers now hangs from the single `/lumen` root (see the table in LumenMC `docs/COMANDOS.md`). The old `/lumen*` roots are gone, with no aliases.
+
 ## 0.6.0
 - `/lumengraves` opens a chest menu with your graves (works without any client mod): place, dimension, stacks and time left; click one to get its coordinates in chat.
 

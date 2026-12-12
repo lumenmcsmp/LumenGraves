@@ -11,7 +11,7 @@ When you die, your items and experience wait in a grave (a player head with your
 - **No protection.** Anyone can open a grave (right click) or break it. There are no claims and no compass.
 - Right click: each stack goes back to its own slot (hotbar, armor, offhand) if free, else anywhere in your inventory, what does not fit drops at your feet (backpacks: see below). Sneak + right click builds next to it as usual.
 - Breaking a grave drops its items in place. After `hours` (default 12) the grave expires and drops them too. Dropped items never despawn (`dropsNeverDespawn`).
-- When you respawn you get a message with the dimension and coordinates (click the coordinates to copy them). `/lumengraves` opens a menu with yours (click one to see where it is).
+- When you respawn you get a message with the dimension and coordinates (click the coordinates to copy them). `/lumen graves` opens a menu with yours (click one to see where it is).
 - Void and lava deaths: the grave goes to the nearest free block above (never in lava), inside the world.
 - All your experience is kept (not the vanilla 100-point cap): opening gives it back, breaking or expiry drops it as orbs.
 - `keepInventory` on, or nothing to carry and no experience: no grave.
